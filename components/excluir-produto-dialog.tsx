@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+import { Loader2 } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,12 +17,25 @@ import type { Produto } from "@/lib/produtos"
 type ExcluirProdutoDialogProps = {
   produto: Produto | null
   onFechar: () => void
-  onConfirmar: (id: number) => void
+  onConfirmar: (id: string) => Promise<void>
 }
 
 export function ExcluirProdutoDialog({ produto, onFechar, onConfirmar }: ExcluirProdutoDialogProps) {
+  const [excluindo, setExcluindo] = useState(false)
+
+  async function confirmar(e: React.MouseEvent) {
+    e.preventDefault()
+    if (!produto || excluindo) return
+    setExcluindo(true)
+    await onConfirmar(produto.id)
+    setExcluindo(false)
+  }
+
   return (
-    <AlertDialog open={produto !== null} onOpenChange={(aberto) => !aberto && onFechar()}>
+    <AlertDialog
+      open={produto !== null}
+      onOpenChange={(aberto) => !aberto && !excluindo && onFechar()}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Excluir produto?</AlertDialogTitle>
@@ -31,12 +46,10 @@ export function ExcluirProdutoDialog({ produto, onFechar, onConfirmar }: Excluir
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => produto && onConfirmar(produto.id)}
-          >
-            Excluir
+          <AlertDialogCancel disabled={excluindo}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={confirmar} disabled={excluindo}>
+            {excluindo && <Loader2 className="animate-spin" aria-hidden="true" />}
+            {excluindo ? "Excluindo..." : "Excluir"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

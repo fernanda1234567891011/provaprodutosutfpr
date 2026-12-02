@@ -46,7 +46,7 @@ export function ProdutosTabela({ produtos, onEditar, onExcluir }: ProdutosTabela
           {produtos.map((produto) => (
             <TableRow key={produto.id}>
               <TableCell className="font-mono text-muted-foreground">
-                {String(produto.id).padStart(3, "0")}
+                {produto.id.padStart(3, "0")}
               </TableCell>
               <TableCell className="max-w-48 whitespace-normal">
                 <span className="font-medium">{produto.nome}</span>

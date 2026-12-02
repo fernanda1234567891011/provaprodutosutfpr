@@ -1,6 +1,7 @@
 "use client"
 
 import { useId, useState } from "react"
+import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -9,7 +10,8 @@ import type { ProdutoInput } from "@/lib/produtos"
 type ProdutoFormProps = {
   valoresIniciais?: ProdutoInput
   textoBotao: string
-  onSubmit: (dados: ProdutoInput) => void
+  textoEnviando?: string
+  onSubmit: (dados: ProdutoInput) => Promise<boolean>
   onCancelar?: () => void
   limparAoEnviar?: boolean
 }
@@ -17,6 +19,7 @@ type ProdutoFormProps = {
 export function ProdutoForm({
   valoresIniciais = { nome: "", marca: "" },
   textoBotao,
+  textoEnviando = "Salvando...",
   onSubmit,
   onCancelar,
   limparAoEnviar = false,
@@ -25,9 +28,11 @@ export function ProdutoForm({
   const [nome, setNome] = useState(valoresIniciais.nome)
   const [marca, setMarca] = useState(valoresIniciais.marca)
   const [erros, setErros] = useState<{ nome?: string; marca?: string }>({})
+  const [enviando, setEnviando] = useState(false)
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (enviando) return
     const nomeLimpo = nome.trim()
     const marcaLimpa = marca.trim()
     const novosErros: typeof erros = {}
@@ -36,8 +41,10 @@ export function ProdutoForm({
     setErros(novosErros)
     if (Object.keys(novosErros).length > 0) return
 
-    onSubmit({ nome: nomeLimpo, marca: marcaLimpa })
-    if (limparAoEnviar) {
+    setEnviando(true)
+    const sucesso = await onSubmit({ nome: nomeLimpo, marca: marcaLimpa })
+    setEnviando(false)
+    if (sucesso && limparAoEnviar) {
       setNome("")
       setMarca("")
     }
@@ -83,12 +90,13 @@ export function ProdutoForm({
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         {onCancelar && (
-          <Button type="button" variant="outline" onClick={onCancelar}>
+          <Button type="button" variant="outline" onClick={onCancelar} disabled={enviando}>
             Cancelar
           </Button>
         )}
-        <Button type="submit" className={onCancelar ? "" : "w-full"}>
-          {textoBotao}
+        <Button type="submit" className={onCancelar ? "" : "w-full"} disabled={enviando}>
+          {enviando && <Loader2 className="animate-spin" aria-hidden="true" />}
+          {enviando ? textoEnviando : textoBotao}
         </Button>
       </div>
     </form>

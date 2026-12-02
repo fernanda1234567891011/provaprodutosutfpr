@@ -1,38 +1,70 @@
 "use client"
 
 import { useState } from "react"
+import useSWR from "swr"
 import { toast } from "sonner"
+import { AlertCircle, Loader2, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { EditarProdutoDialog } from "@/components/editar-produto-dialog"
 import { ExcluirProdutoDialog } from "@/components/excluir-produto-dialog"
 import { ProdutoForm } from "@/components/produto-form"
 import { ProdutosTabela } from "@/components/produtos-tabela"
-import { type Produto, type ProdutoInput, produtosIniciais } from "@/lib/produtos"
+import {
+  API_URL,
+  type Produto,
+  type ProdutoInput,
+  atualizarProduto,
+  criarProduto,
+  excluirProduto,
+  listarProdutos,
+} from "@/lib/produtos"
+
+function mensagemDe(erro: unknown) {
+  return erro instanceof Error ? erro.message : "Ocorreu um erro inesperado."
+}
 
 export function CadastroProdutos() {
-  const [produtos, setProdutos] = useState<Produto[]>(produtosIniciais)
+  const { data, error, isLoading, isValidating, mutate } = useSWR(API_URL, listarProdutos)
+  const produtos = data ?? []
   const [emEdicao, setEmEdicao] = useState<Produto | null>(null)
   const [emExclusao, setEmExclusao] = useState<Produto | null>(null)
 
-  function cadastrar(dados: ProdutoInput) {
-    setProdutos((atuais) => {
-      const proximoId = atuais.reduce((max, p) => Math.max(max, p.id), 0) + 1
-      return [...atuais, { id: proximoId, ...dados }]
-    })
-    toast.success("Produto cadastrado com sucesso.")
+  async function cadastrar(dados: ProdutoInput) {
+    try {
+      await criarProduto(dados)
+      await mutate()
+      toast.success("Produto cadastrado com sucesso.")
+      return true
+    } catch (erro) {
+      toast.error(mensagemDe(erro))
+      return false
+    }
   }
 
-  function salvarEdicao(id: number, dados: ProdutoInput) {
-    setProdutos((atuais) => atuais.map((p) => (p.id === id ? { ...p, ...dados } : p)))
-    setEmEdicao(null)
-    toast.success("Produto atualizado.")
+  async function salvarEdicao(id: string, dados: ProdutoInput) {
+    try {
+      await atualizarProduto(id, dados)
+      await mutate()
+      setEmEdicao(null)
+      toast.success("Produto atualizado com sucesso.")
+      return true
+    } catch (erro) {
+      toast.error(mensagemDe(erro))
+      return false
+    }
   }
 
-  function excluir(id: number) {
-    setProdutos((atuais) => atuais.filter((p) => p.id !== id))
-    setEmExclusao(null)
-    toast.success("Produto excluído.")
+  async function excluir(id: string) {
+    try {
+      await excluirProduto(id)
+      await mutate()
+      setEmExclusao(null)
+      toast.success("Produto excluído com sucesso.")
+    } catch (erro) {
+      toast.error(mensagemDe(erro))
+    }
   }
 
   return (
@@ -43,7 +75,12 @@ export function CadastroProdutos() {
           <CardDescription>Preencha os campos para cadastrar um registro.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ProdutoForm textoBotao="Cadastrar produto" onSubmit={cadastrar} limparAoEnviar />
+          <ProdutoForm
+            textoBotao="Cadastrar produto"
+            textoEnviando="Cadastrando..."
+            onSubmit={cadastrar}
+            limparAoEnviar
+          />
         </CardContent>
       </Card>
 
@@ -53,12 +90,49 @@ export function CadastroProdutos() {
             <CardTitle>Produtos cadastrados</CardTitle>
             <CardDescription>Gerencie os registros existentes.</CardDescription>
           </div>
-          <Badge variant="secondary" className="shrink-0">
-            {produtos.length} {produtos.length === 1 ? "registro" : "registros"}
-          </Badge>
+          <div className="flex shrink-0 items-center gap-2">
+            {data && (
+              <Badge variant="secondary">
+                {produtos.length} {produtos.length === 1 ? "registro" : "registros"}
+              </Badge>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => mutate()}
+              disabled={isValidating}
+              aria-label="Recarregar lista"
+            >
+              <RefreshCw className={isValidating ? "animate-spin" : ""} aria-hidden="true" />
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
-          <ProdutosTabela produtos={produtos} onEditar={setEmEdicao} onExcluir={setEmExclusao} />
+          {isLoading ? (
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-12 text-sm text-muted-foreground"
+            >
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              Carregando produtos...
+            </div>
+          ) : error && !data ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-destructive/40 px-6 py-12 text-center"
+            >
+              <AlertCircle className="size-8 text-destructive" aria-hidden="true" />
+              <div className="flex flex-col gap-1">
+                <p className="font-medium">Não foi possível carregar os produtos</p>
+                <p className="text-sm text-muted-foreground">{mensagemDe(error)}</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => mutate()}>
+                Tentar novamente
+              </Button>
+            </div>
+          ) : (
+            <ProdutosTabela produtos={produtos} onEditar={setEmEdicao} onExcluir={setEmExclusao} />
+          )}
         </CardContent>
       </Card>
 

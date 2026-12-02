@@ -13,7 +13,7 @@ import type { Produto, ProdutoInput } from "@/lib/produtos"
 type EditarProdutoDialogProps = {
   produto: Produto | null
   onFechar: () => void
-  onSalvar: (id: number, dados: ProdutoInput) => void
+  onSalvar: (id: string, dados: ProdutoInput) => Promise<boolean>
 }
 
 export function EditarProdutoDialog({ produto, onFechar, onSalvar }: EditarProdutoDialogProps) {
